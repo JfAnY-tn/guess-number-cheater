@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>猜数字作弊器</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 700px) {
+    .container { grid-template-columns: 1fr; max-width: 500px; }
+  }
+
+  .span-2 { grid-column: 1 / -1; }
+
+  .col { display: flex; flex-direction: column; gap: 12px; }
+
+  /* --- Header --- */
+  .header {
+    text-align: center;
+    padding: 20px 0 8px;
+  }
+  .header h1 { font-size: 1.5rem; color: #38bdf8; letter-spacing: 1px; }
+  .header p  { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
+
+  /* --- Panel --- */
+  .panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .panel-title {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #64748b;
+    margin-bottom: 12px;
+  }
+
+  /* --- Setup row --- */
+  .setup-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .setup-row label { font-size: 0.9rem; white-space: nowrap; }
+  .setup-row input {
+    flex: 1;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    color: #e2e8f0;
+    padding: 10px 14px;
+    font-size: 1rem;
+    text-align: center;
+    outline: none;
+  }
+  .setup-row input:focus { border-color: #38bdf8; }
+
+  /* --- Buttons --- */
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: #38bdf8; color: #0f172a; }
+  .btn-primary:hover { background: #7dd3fc; }
+  .btn-danger  { background: #ef4444; color: #fff; }
+  .btn-danger:hover  { background: #f87171; }
+  .btn-sm { padding: 6px 12px; font-size: 0.8rem; }
+  .btn-block { width: 100%; }
+  .btn-outline {
+    background: transparent;
+    border: 1px solid #475569;
+    color: #cbd5e1;
+  }
+  .btn-outline:hover { border-color: #38bdf8; color: #38bdf8; }
+
+  /* --- Add guess row --- */
+  .add-guess-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .add-guess-row input {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    color: #e2e8f0;
+    padding: 10px 12px;
+    font-size: 1rem;
+    outline: none;
+    text-align: center;
+  }
+  .add-guess-row input:focus { border-color: #38bdf8; }
+  .add-guess-row .guess-input { flex: 2; }
+  .add-guess-row .feedback-input { flex: 1; }
+
+  .error-msg {
+    font-size: 0.8rem;
+    color: #f87171;
+    min-height: 1.2em;
+    margin-top: 4px;
+  }
+
+  /* --- Guess history --- */
+  .history-list {
+    list-style: none;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid #1a2332;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-item .guess-text {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 1.1rem;
+    letter-spacing: 4px;
+  }
+  .history-item .feedback-badge {
+    background: #334155;
+    color: #38bdf8;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .history-item .row-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* --- Suggested guess card --- */
+  .suggest-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-top: 3px solid #38bdf8;
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+  }
+  .suggest-card .label {
+    font-size: 0.85rem;
+    color: #94a3b8;
+    margin-bottom: 8px;
+  }
+  .suggest-card .number {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 3.2rem;
+    letter-spacing: 10px;
+    color: #38bdf8;
+    font-weight: 700;
+    word-break: break-all;
+    cursor: pointer;
+  }
+  .suggest-card .number:hover { color: #7dd3fc; }
+  .suggest-card .meta {
+    font-size: 0.78rem;
+    color: #64748b;
+    margin-top: 6px;
+  }
+  .suggest-card .copy-hint {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 6px 16px;
+    background: #38bdf8;
+    color: #0f172a;
+    border-radius: 20px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+  .suggest-card .copy-hint:active { background: #7dd3fc; }
+
+  /* --- Results --- */
+  .result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .result-count {
+    font-size: 0.9rem;
+    color: #38bdf8;
+    font-weight: 600;
+  }
+  .result-count strong { font-size: 1.2rem; }
+
+  .candidate-list {
+    height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .candidate-chip {
+    font-family: "SF Mono", "Fira Code", monospace;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.85rem;
+    letter-spacing: 2px;
+    color: #a5f3fc;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+
+  /* --- Empty state --- */
+  .empty-state {
+    text-align: center;
+    color: #475569;
+    padding: 24px;
+    font-size: 0.9rem;
+  }
+
+  /* --- Digit display for candidates --- */
+  .candidate-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  .candidate-table td {
+    padding: 6px 10px;
+    border-bottom: 1px solid #1a2332;
+    font-family: "SF Mono", "Fira Code", monospace;
+    letter-spacing: 3px;
+  }
+  .candidate-table tr:hover td { background: #1a2332; }
+
+  /* --- Toast --- */
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #ef4444;
+    color: #fff;
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .toast.show { opacity: 1; }
+
+  /* --- Answer checker --- */
+  .checker-panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-top: 3px solid #4ade80;
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .checker-title {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #4ade80;
+    margin-bottom: 10px;
+  }
+  .checker-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .checker-row input {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    color: #e2e8f0;
+    padding: 10px 12px;
+    font-size: 1rem;
+    outline: none;
+    text-align: center;
+  }
+  .checker-row input:focus { border-color: #4ade80; }
+  .checker-secret { flex: 2; }
+  .checker-guess  { flex: 2; }
+  .checker-result {
+    flex: 0 0 auto;
+    min-width: 70px;
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #4ade80;
+    padding: 6px 0;
+  }
+  .checker-result-label {
+    font-size: 0.65rem;
+    color: #64748b;
+    display: block;
+  }
+  .checker-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .btn-xs { padding: 4px 10px; font-size: 0.75rem; border-radius: 6px; }
+
+  /* --- Analysis panel --- */
+  .analysis-panel {
+    margin-top: 12px;
+    border-top: 1px solid #334155;
+    padding-top: 12px;
+  }
+  .analysis-title {
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    color: #a78bfa;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .freq-grid {
+    display: grid;
+    grid-template-columns: 50px repeat(10, 1fr);
+    gap: 2px;
+    font-size: 0.7rem;
+    margin-bottom: 10px;
+  }
+  .freq-grid .pos-label {
+    display: flex;
+    align-items: center;
+    color: #64748b;
+    font-weight: 600;
+    font-size: 0.65rem;
+  }
+  .freq-grid .col-header {
+    text-align: center;
+    color: #64748b;
+    font-size: 0.6rem;
+    padding: 2px 0;
+  }
+  .freq-cell {
+    text-align: center;
+    padding: 3px 1px;
+    border-radius: 3px;
+    color: #e2e8f0;
+    font-family: "SF Mono", monospace;
+    font-size: 0.65rem;
+    transition: background 0.2s;
+  }
+  .top-guesses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .top-guess-chip {
+    font-family: "SF Mono", "Fira Code", monospace;
+    background: #1a2332;
+    border: 1px solid #a78bfa;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.85rem;
+    letter-spacing: 2px;
+    color: #c4b5fd;
+    cursor: pointer;
+  }
+  .top-guess-chip:hover { background: #2d3a4f; border-color: #c4b5fd; }
+  .top-guess-chip .score {
+    font-size: 0.6rem;
+    color: #64748b;
+    display: block;
+    text-align: center;
+    letter-spacing: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header span-2">
+    <h1>🎯 猜数字作弊器</h1>
+    <p>记录每次猜测与反馈 · 自动筛出所有可能数字</p>
+  </div>
+
+
+  <!-- ===== Left column: checker + cheat ===== -->
+  <div class="col">
+
+  <!-- Answer checker -->
+  <!-- Answer checker -->
+  <div class="checker-panel" id="checkerPanel" style="display:none">
+    <div class="checker-title">🔍 快速对答案 — 对方猜你的数字时用</div>
+    <div class="checker-row">
+      <input type="password" class="checker-secret" id="mySecret"
+             placeholder="我的秘密数字" maxlength="10" inputmode="numeric">
+      <span style="color:#64748b;font-size:0.8rem;">vs</span>
+      <input type="text" class="checker-guess" id="opponentGuess"
+             placeholder="对方猜的数字" maxlength="10" inputmode="numeric">
+      <span class="checker-result">
+        <span class="checker-result-label">位置&amp;数字都对</span>
+        <span id="checkerOutput">-</span>
+      </span>
+    </div>
+    <div class="checker-actions">
+      <button class="btn btn-outline btn-xs" id="btnShowSecret" title="显示/隐藏我的数字">👁️ 显示</button>
+      <button class="btn btn-outline btn-xs" id="btnCopyToCheat">📋 填到作弊器</button>
+      <button class="btn btn-primary btn-xs" id="btnGenerateSecret">🎲 随机生成</button>
+      <span style="color:#64748b;font-size:0.65rem;">crypto 真随机</span>
+      <span style="color:#64748b;font-size:0.7rem;margin-left:auto;">实时计算</span>
+    </div>
+  </div>
+
+  <!-- Main cheat panel -->
+  <div class="panel" id="gamePanel" style="display:none">
+    <div class="panel-title">
+      📝 位数:
+      <select id="digitSelect" style="background:#0f172a;border:1px solid #334155;border-radius:6px;color:#e2e8f0;padding:3px 6px;font-size:0.9rem;cursor:pointer;">
+        <option value="4">4</option><option value="5" selected>5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option>
+      </select>
+      &nbsp;|&nbsp; 候选: <strong id="candidateCountSmall">100000</strong> 个
+    </div>
+
+    <!-- Add guess -->
+    <div class="add-guess-row">
+      <input type="text" class="guess-input" id="guessInput"
+             placeholder="输入猜测 如 12345" maxlength="10" inputmode="numeric">
+      <span style="font-size:0.85rem;color:#64748b">A=</span>
+      <input type="number" class="feedback-input" id="feedbackInput"
+             placeholder="0" min="0" max="10">
+      <button class="btn btn-primary" id="btnAdd">添加</button>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+
+    <!-- Guess history -->
+    <div style="margin-top:14px">
+      <div class="panel-title">📋 猜测记录</div>
+      <ul class="history-list" id="historyList">
+        <li class="empty-state">暂无记录，开始添加你的猜测</li>
+      </ul>
+      <button class="btn btn-outline btn-sm" id="btnClear" style="margin-top:8px;">清空全部记录</button>
+    </div>
+
+    <!-- Game log -->
+    <div style="margin-top:12px; padding-top:10px; border-top:1px solid #334155;">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+        <span style="font-size:0.75rem;color:#64748b;">📊 历史战绩</span>
+        <button class="btn btn-outline btn-xs" id="btnClearHistory">清空战绩</button>
+      </div>
+      <ul class="history-list" id="gameLogList" style="height:300px; resize:vertical; overflow:auto;">
+        <li class="empty-state" style="padding:8px;">暂无战绩 — 猜中后自动记录</li>
+      </ul>
+    </div>
+  </div>
+
+  </div><!-- /col -->
+
+  <!-- ===== Right column: suggestion + results ===== -->
+  <div class="col">
+    <div class="suggest-card" id="suggestCard" style="display:none">
+      <div class="label">💡 下次建议你猜</div>
+      <div class="number" id="suggestNumber">-----</div>
+      <div class="meta" id="suggestMeta"></div>
+      <div class="copy-hint" id="suggestCopy">📋 点此复制</div>
+      <button class="btn btn-danger btn-xs" id="btnCancel" style="display:none;margin-top:6px;">⏹️ 停止计算</button>
+    </div>
+
+  <div class="panel" id="resultPanel">
+    <div class="result-header">
+      <span class="result-count">🎯 可能数字: <strong id="candidateCount">0</strong> 个</span>
+      <button class="btn btn-outline btn-sm" id="btnSuggest">🔄 换一个</button>
+    </div>
+    <div id="candidateDisplay" style="resize:vertical; overflow:hidden; height:200px; min-height:60px;"></div>
+
+    <!-- Analysis panel -->
+    <div class="analysis-panel" id="analysisPanel">
+      <div class="analysis-title">📊 深度分析 <span style="color:#64748b;font-weight:400;letter-spacing:0;">— 每位置数字频率</span></div>
+      <div id="freqHeatmap"></div>
+      <div style="font-size:0.7rem;color:#64748b;margin-bottom:6px;">🎯 得分最高的猜测：</div>
+      <div class="top-guesses" id="topGuessesList"></div>
+    </div>
+  </div>
+
+  </div><!-- /col -->
+
+</div><!-- /container -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== State ==========
+let digitCount = 5;
+let guesses = [];      // { value: '12345', feedback: 2 }
+let gameStarted = true;
+
+// ========== DOM refs ==========
+const $gamePanel     = document.getElementById('gamePanel');
+const $resultPanel   = document.getElementById('resultPanel');
+const $countSmall    = document.getElementById('candidateCountSmall');
+const $guessInput    = document.getElementById('guessInput');
+const $feedbackInput = document.getElementById('feedbackInput');
+const $btnAdd        = document.getElementById('btnAdd');
+const $errorMsg      = document.getElementById('errorMsg');
+const $historyList   = document.getElementById('historyList');
+const $btnClear      = document.getElementById('btnClear');
+const $candidateCount= document.getElementById('candidateCount');
+const $candidateDisplay = document.getElementById('candidateDisplay');
+const $btnSuggest    = document.getElementById('btnSuggest');
+const $toast         = document.getElementById('toast');
+const $suggestCard   = document.getElementById('suggestCard');
+const $suggestNumber = document.getElementById('suggestNumber');
+const $suggestMeta   = document.getElementById('suggestMeta');
+const $suggestCopy   = document.getElementById('suggestCopy');
+const $checkerPanel  = document.getElementById('checkerPanel');
+const $mySecret      = document.getElementById('mySecret');
+const $opponentGuess = document.getElementById('opponentGuess');
+const $checkerOutput = document.getElementById('checkerOutput');
+const $btnShowSecret = document.getElementById('btnShowSecret');
+const $btnCopyToCheat = document.getElementById('btnCopyToCheat');
+const $btnCancel     = document.getElementById('btnCancel');
+const $gameLogList   = document.getElementById('gameLogList');
+const $btnClearHist  = document.getElementById('btnClearHistory');
+
+let gameHistory = []; // { secret, rounds, date }
+const $btnGenSecret  = document.getElementById('btnGenerateSecret');
+const $digitSelect   = document.getElementById('digitSelect');
+const $analysisPanel = document.getElementById('analysisPanel');
+const $freqHeatmap   = document.getElementById('freqHeatmap');
+const $topGuessesList = document.getElementById('topGuessesList');
+
+let currentSuggestion = null; // { guess, worstCase, strategy: 'entropy'|'minimax' }
+let cachedDigits     = null;  // digitCount (for cache invalidation)
+let cachedGuessesLen = -1;    // guesses.length when cache was built
+let cachedCandidates = null;  // array of strings
+let abortController  = null;  // AbortController for cancelling computation
+
+// ========== localStorage persistence ==========
+const LS_KEY = 'guess_game_state';
+
+function saveState() {
+  try {
+    const data = {
+      digitCount,
+      guesses,
+      gameHistory,
+      gameStarted,
+      mySecret: $mySecret.value,
+      opponentGuess: $opponentGuess.value,
+      savedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(LS_KEY, JSON.stringify(data));
+  } catch(e) { /* quota exceeded, ignore */ }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (!data.digitCount || !Array.isArray(data.guesses)) return false;
+    return data;
+  } catch(e) { return false; }
+}
+
+function clearSavedState() {
+  try { localStorage.removeItem(LS_KEY); } catch(e) {}
+}
+
+// ========== Cancel current computation ==========
+function cancelComputation() {
+  if (abortController) {
+    abortController.abort();
+    abortController = null;
+  }
+}
+
+// ========== Core logic (optimized) ==========
+
+const EXACT_THRESHOLD = 6; // N <= 6: exact enumeration; N >= 7: sampling
+
+// Parse a string like "03925" into a Uint8Array of [0,3,9,2,5]
+function parseDigits(str) {
+  const arr = new Uint8Array(str.length);
+  for (let i = 0; i < str.length; i++) arr[i] = str.charCodeAt(i) - 48;
+  return arr;
+}
+
+// Pre-parse all guesses
+function parsedGuesses() {
+  return guesses.map(g => ({ digits: parseDigits(g.value), feedback: g.feedback }));
+}
+
+// Fast exact-match count on Uint8Array
+function countExact(a, b) {
+  let n = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] === b[i]) n++;
+  return n;
+}
+
+// Check if a digit-array candidate is valid against all parsed guesses
+function isValid(digits, pgs) {
+  for (let j = 0; j < pgs.length; j++) {
+    if (countExact(digits, pgs[j].digits) !== pgs[j].feedback) return false;
+  }
+  return true;
+}
+
+// Ensure all user guesses that satisfy constraints are in the results.
+// Fixes bug: in sampling mode, a valid guess (including the secret!) might
+// not appear in the random sample, causing false "no candidates found".
+function ensureGuessesIncluded(results, pgs) {
+  const set = new Set(results);
+  for (const g of guesses) {
+    if (!set.has(g.value)) {
+      const d = parseDigits(g.value);
+      if (isValid(d, pgs)) {
+        results.push(g.value);
+        set.add(g.value);
+      }
+    }
+  }
+  return results;
+}
+
+// ========== Frequency model for intelligent sampling ==========
+// positionFreq[pos][digit] = count of that digit at that position
+let positionFreq = null;  // Array of Int32Array(10), null = no model yet
+
+function buildFreqFromSamples(samples) {
+  const N = digitCount;
+  const freq = Array.from({ length: N }, () => new Int32Array(10));
+  // Laplace smoothing: +1 to every position-digit pair
+  for (let p = 0; p < N; p++) for (let d = 0; d < 10; d++) freq[p][d] = 1;
+
+  const n = Math.min(samples.length, 20000);
+  const step = Math.max(1, Math.floor(samples.length / n));
+  for (let i = 0; i < samples.length; i += step) {
+    const s = samples[i];
+    for (let p = 0; p < N; p++) {
+      freq[p][s.charCodeAt(p) - 48]++;
+    }
+  }
+  positionFreq = freq;
+}
+
+// Generate a weighted candidate using position frequencies
+function weightedCandidate(freq) {
+  let s = '';
+  for (let p = 0; p < digitCount; p++) {
+    const row = freq[p];
+    // Roulette wheel selection
+    let total = 0;
+    for (let d = 0; d < 10; d++) total += row[d];
+    let r = Math.random() * total;
+    let digit = 0;
+    for (let d = 0; d < 10; d++) {
+      r -= row[d];
+      if (r <= 0) { digit = d; break; }
+    }
+    s += String(digit);
+  }
+  return s;
+}
+
+// Pure random (uniform) candidate — for exploration
+function randomCandidate() {
+  let s = '';
+  for (let i = 0; i < digitCount; i++) s += String(Math.floor(Math.random() * 10));
+  return s;
+}
+
+// Guided rejection sampling: 70% frequency-weighted, 30% random explore
+async function sampleCandidates(target, pgs, signal, existing) {
+  const totalTries = target * 15; // efficient: weighted hits more often
+  const results = [];
+  const seen = existing ? new Set(existing) : new Set();
+  const CHUNK = 5000;
+  const EXPLORE_RATIO = 0.3; // 30% uniform random for exploration
+
+  // Build frequency model from existing data or bootstrap
+  let freq;
+  if (positionFreq) {
+    freq = positionFreq;
+  } else if (cachedCandidates && cachedCandidates.length >= 100) {
+    buildFreqFromSamples(cachedCandidates);
+    freq = positionFreq;
+  }
+
+  for (let tries = 0; tries < totalTries && results.length < target; tries += CHUNK) {
+    if (signal && signal.aborted) return results;
+
+    const batchEnd = Math.min(tries + CHUNK, totalTries);
+    for (let t = tries; t < batchEnd && results.length < target; t++) {
+      // 70% weighted (exploit), 30% random (explore)
+      const s = (freq && Math.random() > EXPLORE_RATIO) ? weightedCandidate(freq) : randomCandidate();
+      if (seen.has(s)) continue;
+      seen.add(s);
+      const d = parseDigits(s);
+      if (isValid(d, pgs)) results.push(s);
+    }
+
+    if (results.length < target && batchEnd < totalTries) {
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+  return results;
+}
+
+async function computeCandidates(signal) {
+  if (!gameStarted || digitCount < 2) return [];
+
+  const pgs = parsedGuesses();
+  const isExact = digitCount <= EXACT_THRESHOLD;
+
+  // ---- Sampling mode (N >= 7) ----
+  if (!isExact) {
+    const SAMPLE_SIZE = digitCount <= 7 ? 50000 : 20000;
+    const FALLBACK_THRESHOLD = digitCount <= 7 ? 100 : 30;
+    const CAN_EXHAUSTIVE = digitCount <= 7; // 10M = ~1s, 100M+ = too slow
+
+    async function finalizeSampled(list) {
+      ensureGuessesIncluded(list, pgs);
+      buildFreqFromSamples(list);
+
+      // Safety net: if too few candidates, do exhaustive scan to guarantee completeness
+      if (list.length < FALLBACK_THRESHOLD && pgs.length > 0 && !signal?.aborted) {
+        if (CAN_EXHAUSTIVE) {
+          const total = Math.pow(10, digitCount);
+          const existing = new Set(list);
+          const fresh = [];
+          const CHUNK = 50000;
+          for (let i = 0; i < total; i += CHUNK) {
+            if (signal?.aborted) break;
+            const end = Math.min(i + CHUNK, total);
+            for (let j = i; j < end; j++) {
+              const s = String(j).padStart(digitCount, '0');
+              if (existing.has(s)) continue;
+              const d = parseDigits(s);
+              if (isValid(d, pgs)) { fresh.push(s); existing.add(s); }
+            }
+            if (end < total) await new Promise(r => setTimeout(r, 0));
+          }
+          list.push(...fresh);
+        } else {
+          // N ≥ 8: can't exhaust — try 3x harder with frequency guidance
+          const tryHarder = await sampleCandidates(SAMPLE_SIZE * 3, pgs, signal, new Set(list));
+          list.push(...tryHarder);
+        }
+        buildFreqFromSamples(list);
+      }
+
+      cachedCandidates = list;
+      cachedGuessesLen = guesses.length;
+      return list;
+    }
+
+    // Incremental from cache
+    if (cachedCandidates && cachedDigits === digitCount && cachedGuessesLen === guesses.length - 1) {
+      const last = pgs[pgs.length - 1];
+      const keep = [];
+      for (let i = 0; i < cachedCandidates.length; i++) {
+        if (signal && signal.aborted) return cachedCandidates;
+        const d = parseDigits(cachedCandidates[i]);
+        if (countExact(d, last.digits) === last.feedback) keep.push(cachedCandidates[i]);
+      }
+      if (keep.length < SAMPLE_SIZE) {
+        const extra = await sampleCandidates(SAMPLE_SIZE - keep.length, pgs, signal, new Set(keep));
+        keep.push(...extra);
+      }
+      return finalizeSampled(keep);
+    }
+
+    const results = await sampleCandidates(SAMPLE_SIZE, pgs, signal);
+    cachedDigits = digitCount;
+    return finalizeSampled(results);
+  }
+
+  // ---- Exact mode (N <= 6) ----
+  // Incremental from cache
+  if (cachedCandidates && cachedDigits === digitCount && cachedGuessesLen === guesses.length - 1) {
+    const last = pgs[pgs.length - 1];
+    const keep = [];
+    for (let i = 0; i < cachedCandidates.length; i++) {
+      if (signal && signal.aborted) return cachedCandidates;
+      const d = parseDigits(cachedCandidates[i]);
+      if (countExact(d, last.digits) === last.feedback) keep.push(cachedCandidates[i]);
+    }
+    ensureGuessesIncluded(keep, pgs);
+    buildFreqFromSamples(keep);
+    cachedCandidates = keep;
+    cachedGuessesLen = guesses.length;
+    return keep;
+  }
+
+  // Full rebuild — chunked for responsiveness
+  const total = Math.pow(10, digitCount);
+  const results = [];
+  const CHUNK = digitCount <= 4 ? 50000 : 10000;
+
+  if (pgs.length === 0) {
+    for (let i = 0; i < total; i++) {
+      results.push(String(i).padStart(digitCount, '0'));
+    }
+  } else {
+    for (let start = 0; start < total; start += CHUNK) {
+      if (signal && signal.aborted) {
+        cachedCandidates = null; // force rebuild next time
+        return results;
+      }
+
+      const end = Math.min(start + CHUNK, total);
+      for (let i = start; i < end; i++) {
+        const s = String(i).padStart(digitCount, '0');
+        const d = parseDigits(s);
+        if (isValid(d, pgs)) results.push(s);
+      }
+
+      // Yield every chunk
+      if (end < total) {
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+  }
+
+  ensureGuessesIncluded(results, pgs);
+  buildFreqFromSamples(results);
+  cachedCandidates = results;
+  cachedDigits = digitCount;
+  cachedGuessesLen = guesses.length;
+  return results;
+}
+
+// ========== UI helpers ==========
+function showToast(msg) {
+  $toast.textContent = msg;
+  $toast.classList.add('show');
+  setTimeout(() => $toast.classList.remove('show'), 2000);
+}
+
+function renderGameHistory() {
+  if (gameHistory.length === 0) {
+    $gameLogList.innerHTML = '<li class="empty-state" style="padding:8px;">暂无战绩 — 猜中后自动记录</li>';
+  } else {
+    $gameLogList.innerHTML = gameHistory.slice().reverse().map((h, i) => `
+      <li class="history-item">
+        <span style="color:#64748b;font-size:0.7rem;min-width:80px;">${h.date}</span>
+        <span class="guess-text" style="font-size:0.9rem;color:#4ade80;">${h.secret}</span>
+        <span class="feedback-badge" style="background:#14532d;color:#4ade80;">${h.rounds}轮</span>
+      </li>
+    `).join('');
+  }
+}
+
+function renderHistory() {
+  if (guesses.length === 0) {
+    $historyList.innerHTML = '<li class="empty-state">暂无记录，开始添加你的猜测</li>';
+  } else {
+    $historyList.innerHTML = guesses.map((g, i) => `
+      <li class="history-item">
+        <span class="guess-text">${g.value}</span>
+        <span class="row-right">
+          <span class="feedback-badge">A=${g.feedback}</span>
+          <button class="btn btn-danger btn-sm" data-idx="${i}" title="删除">×</button>
+        </span>
+      </li>
+    `).join('');
+  }
+
+  // Bind delete buttons
+  $historyList.querySelectorAll('[data-idx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      guesses.splice(parseInt(btn.dataset.idx), 1);
+      cachedCandidates = null;
+      cachedGuessesLen = -1;
+      saveState();
+      renderHistory();
+      renderResults();
+    });
+  });
+}
+
+async function renderResults() {
+  // Cancel any previous computation
+  cancelComputation();
+  abortController = new AbortController();
+  const signal = abortController.signal;
+
+  const candidates = await computeCandidates(signal);
+
+  // Check if aborted
+  if (signal.aborted) return;
+
+  const isSampled = digitCount > EXACT_THRESHOLD;
+  $candidateCount.textContent = isSampled ? '~' + candidates.length.toLocaleString() : candidates.length.toLocaleString();
+  $countSmall.textContent = isSampled ? '~' + candidates.length.toLocaleString() : candidates.length.toLocaleString();
+
+  if (candidates.length === 0) {
+    $suggestCard.style.display = 'none';
+    $btnSuggest.style.display = 'none';
+    $candidateDisplay.innerHTML = '<div class="empty-state">⚠️ 采样中无匹配候选 — 可能需要更多样本或检查记录</div>';
+    return;
+  }
+
+  // Auto-compute best guess (pass signal to allow cancel)
+  autoSuggest(candidates, isSampled, signal);
+
+  // If only 1 left, highlight it
+  if (candidates.length === 1) {
+    $candidateDisplay.innerHTML = `
+      <div style="text-align:center; padding:20px 0;">
+        <div style="font-size:3rem; font-family:monospace; letter-spacing:8px; color:#4ade80; margin-bottom:10px;">${candidates[0]}</div>
+        <div style="color:#4ade80; font-weight:600;">🎉 就是它！</div>
+      </div>`;
+    return;
+  }
+
+  $btnSuggest.style.display = 'inline-block';
+
+  // Show candidates (up to 200)
+  if (candidates.length <= 200) {
+    $candidateDisplay.innerHTML = `<div class="candidate-list">${candidates.map(c => `<span class="candidate-chip">${c}</span>`).join('')}</div>`;
+  } else if (!isSampled) {
+    $candidateDisplay.innerHTML = '<div style="color:#64748b;font-size:0.8rem;margin-bottom:8px;">候选列表（前200个）:</div>'
+      + `<div class="candidate-list">${candidates.slice(0, 200).map(c => `<span class="candidate-chip">${c}</span>`).join('')}</div>`;
+  } else {
+    const show = candidates.length <= 200 ? candidates : candidates.slice(0, 200);
+    $candidateDisplay.innerHTML = `<div style="color:#64748b;font-size:0.8rem;margin-bottom:8px;">采样候选（${show.length} 个样本）:</div>`
+      + `<div class="candidate-list">${show.map(c => `<span class="candidate-chip">${c}</span>`).join('')}</div>`;
+  }
+
+  // Deep analysis
+  renderAnalysis(candidates, isSampled);
+}
+
+// ========== Smart first guess: cover diverse digits ==========
+function firstGuess() {
+  let s = '';
+  for (let i = 0; i < digitCount; i++) s += String(i % 10);
+  return s;
+}
+
+// ========== Async auto-suggest (entropy + minimax) ==========
+async function autoSuggest(candidates, isSampled, signal) {
+  if (candidates.length === 0) {
+    $suggestCard.style.display = 'none';
+    return;
+  }
+
+  // ---- Trivial cases ----
+  if (candidates.length === 1) {
+    currentSuggestion = { guess: candidates[0], worstCase: 0, strategy: 'done' };
+    renderSuggestionCard(candidates.length, isSampled);
+    return;
+  }
+  if (candidates.length === 2) {
+    currentSuggestion = { guess: candidates[0], worstCase: 1, strategy: 'trivial' };
+    renderSuggestionCard(candidates.length, isSampled);
+    return;
+  }
+
+  // ---- Smart first guess ----
+  if (guesses.length === 0) {
+    currentSuggestion = { guess: firstGuess(), worstCase: null, strategy: '首猜覆盖' };
+    renderSuggestionCard(candidates.length, isSampled);
+    return;
+  }
+
+  // ---- Adaptive pool: smaller N = deeper, plus strategic non-candidate guesses ----
+  // N=2-4: evaluate ALL candidates (exhaustive = mathematically optimal)
+  // N=5:   pool 8000 candidates + 2000 strategic = 10K
+  // N=6:   pool 3000 candidates + 1000 strategic = 4K
+  // N=7:   pool 600  (sampling)
+  // N=8-9: pool 400  (sampling)
+  const POOL_SIZES = { 2: Infinity, 3: Infinity, 4: Infinity, 5: 8000, 6: 3000, 7: 600 };
+  const MAX_POOL = POOL_SIZES[digitCount] || 400;
+
+  // Build pool from candidates (stratified + random)
+  let pool;
+  if (candidates.length <= MAX_POOL) {
+    pool = [...candidates];
+  } else {
+    pool = [];
+    const seen = new Set();
+    // 60% frequency-sorted (best candidates first), 40% stratified diverse
+    const bestN = Math.min(Math.floor(MAX_POOL * 0.6), candidates.length);
+    const diverseN = MAX_POOL - bestN;
+
+    // Score candidates quickly using frequency model if available
+    if (positionFreq) {
+      const scored = [];
+      const scoreN = Math.min(candidates.length, 10000);
+      const scoreStep = Math.max(1, Math.floor(candidates.length / scoreN));
+      for (let i = 0; i < candidates.length; i += scoreStep) {
+        const s = candidates[i];
+        let sc = 0;
+        for (let p = 0; p < digitCount; p++) {
+          sc += positionFreq[p][s.charCodeAt(p) - 48];
+        }
+        scored.push({ idx: i, score: sc });
+      }
+      scored.sort((a, b) => b.score - a.score);
+      for (const item of scored) {
+        if (pool.length >= bestN) break;
+        if (!seen.has(item.idx)) { seen.add(item.idx); pool.push(candidates[item.idx]); }
+      }
+    }
+
+    // Fill remaining with stratified diversity
+    const step = Math.max(1, Math.floor(candidates.length / diverseN));
+    for (let i = 0; i < candidates.length && pool.length < bestN + diverseN / 2; i += step) {
+      if (!seen.has(i)) { seen.add(i); pool.push(candidates[i]); }
+    }
+    // Random fill
+    while (pool.length < MAX_POOL) {
+      const idx = Math.floor(Math.random() * candidates.length);
+      if (!seen.has(idx)) { seen.add(idx); pool.push(candidates[idx]); }
+    }
+  }
+
+  // ---- Pre-parse ----
+  const poolDigits = pool.map(parseDigits);
+
+  // For scoring: if candidates are too many, sample to keep computation < 3s
+  const MAX_SCORE_CAND = digitCount <= 4 ? Infinity : digitCount <= 6 ? 30000 : 15000;
+  let scoreDigits, scoreCount;
+  if (candidates.length <= MAX_SCORE_CAND) {
+    scoreDigits = candidates.map(parseDigits);
+    scoreCount = candidates.length;
+  } else {
+    // Stratified sample
+    scoreDigits = [];
+    const step = Math.max(1, Math.floor(candidates.length / MAX_SCORE_CAND));
+    for (let i = 0; i < candidates.length; i += step) {
+      scoreDigits.push(parseDigits(candidates[i]));
+    }
+    scoreCount = scoreDigits.length;
+  }
+  const candCount = candidates.length;
+  // Guesses outside the valid candidate set can yield more information
+  if (candCount > 1000 && digitCount <= 6) {
+    const strategicN = digitCount <= 4 ? 500 : digitCount === 5 ? 2000 : 1000;
+    const poolSet = new Set(pool);
+    const strategicPool = [];
+
+    if (positionFreq) {
+      for (let round = 0; round < strategicN && strategicPool.length < strategicN; round++) {
+        let s = '';
+        for (let p = 0; p < digitCount; p++) {
+          const row = positionFreq[p];
+          if (round % 3 === 0) {
+            let best = 0, bestD = 0;
+            for (let d = 0; d < 10; d++) { if (row[d] > best) { best = row[d]; bestD = d; } }
+            s += String(bestD);
+          } else if (round % 3 === 1) {
+            const sorted = Array.from({length:10}, (_,d) => ({d, c: row[d]})).sort((a,b) => b.c - a.c);
+            s += String(sorted[3 + (round % 5)].d);
+          } else {
+            let total = 0; for (let d = 0; d < 10; d++) total += row[d];
+            let r = Math.random() * total;
+            for (let d = 0; d < 10; d++) { r -= row[d]; if (r <= 0) { s += String(d); break; } }
+          }
+        }
+        if (!poolSet.has(s)) { strategicPool.push(s); poolSet.add(s); }
+      }
+    }
+
+    while (strategicPool.length < strategicN) {
+      const s = randomCandidate();
+      if (!poolSet.has(s)) { strategicPool.push(s); poolSet.add(s); }
+    }
+
+    pool.push(...strategicPool);
+    poolDigits.push(...strategicPool.map(parseDigits));
+  }
+
+  // ---- Strategy: minimax for small N (exact), entropy for large ----
+  const USE_ENTROPY = candCount > 150;
+
+  // Show computing status
+  $suggestCard.style.display = 'block';
+  $suggestNumber.textContent = '...';
+  const modeLabel = pool.length >= candidates.length ? '全量穷举' : USE_ENTROPY ? '信息熵' : '极小极大';
+  $suggestMeta.textContent = `正在计算 (${modeLabel}, ${pool.length.toLocaleString()} 个候选)...`;
+  $suggestCopy.textContent = '⏳ 计算中...';
+  $suggestCopy.style.display = 'none';
+  $btnCancel.style.display = 'inline-block';
+
+  // Run in chunks — bigger chunks for small N (since total work is bounded)
+  const CHUNK = digitCount <= 4 ? 200 : digitCount <= 5 ? 120 : 60;
+  let bestGuess = pool[0];
+  let bestScore = -Infinity;
+
+  for (let start = 0; start < pool.length; start += CHUNK) {
+    if (signal && signal.aborted) return;
+    const end = Math.min(start + CHUNK, pool.length);
+
+    for (let pi = start; pi < end; pi++) {
+      const guessArr = poolDigits[pi];
+      let score;
+
+      if (USE_ENTROPY) {
+        const buckets = new Int32Array(digitCount + 1);
+        for (let ci = 0; ci < scoreCount; ci++) {
+          buckets[countExact(guessArr, scoreDigits[ci])]++;
+        }
+        let entropy = 0;
+        for (let b = 0; b <= digitCount; b++) {
+          if (buckets[b] === 0) continue;
+          const p = buckets[b] / scoreCount;
+          entropy -= p * Math.log2(p);
+        }
+        score = entropy;
+        if (entropy > bestScore) { bestScore = entropy; bestGuess = pool[pi]; }
+      } else {
+        let bestWc = bestScore === -Infinity ? Infinity : (-bestScore);
+        const buckets = new Int32Array(digitCount + 1);
+        let maxBucket = 0;
+        for (let ci = 0; ci < scoreCount; ci++) {
+          const a = countExact(guessArr, scoreDigits[ci]);
+          buckets[a]++;
+          if (buckets[a] > maxBucket) maxBucket = buckets[a];
+          if (maxBucket >= bestWc && bestWc < Infinity) break;
+        }
+        score = -maxBucket;
+        if (score > bestScore) { bestScore = score; bestGuess = pool[pi]; }
+      }
+    }
+
+    if (end < pool.length) {
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+
+  const metric = USE_ENTROPY ? bestScore.toFixed(4) : String(-bestScore);
+  currentSuggestion = {
+    guess: bestGuess,
+    worstCase: USE_ENTROPY ? Math.round(Math.pow(2, -bestScore)) : -bestScore,
+    strategy: USE_ENTROPY ? '信息熵' : '极小极大',
+    metric,
+    isSampled,
+  };
+
+  renderSuggestionCard(candidates.length, isSampled);
+}
+
+function renderSuggestionCard(candCount, isSampled) {
+  const s = currentSuggestion;
+  $suggestCard.style.display = 'block';
+  $suggestNumber.textContent = s.guess;
+  $suggestCopy.style.display = 'inline-block';
+  $btnCancel.style.display = 'none';
+
+  const sampleNote = isSampled ? ' (采样估算)' : '';
+
+  if (candCount === 1) {
+    $suggestMeta.textContent = '🎉 这就是对方写的数字！';
+    $suggestCopy.textContent = '对方数字是: ' + s.guess;
+  } else if (s.strategy === '首猜覆盖') {
+    $suggestMeta.textContent = `首猜：覆盖最多不同数字${sampleNote} | 候选 ${candCount.toLocaleString()} 个`;
+    $suggestCopy.textContent = '📋 点此复制';
+  } else if (s.strategy === '信息熵') {
+    const detail = digitCount <= 4 ? `全量 ${candCount.toLocaleString()} 候选` : `熵值=${s.metric}`;
+    $suggestMeta.textContent = `策略: 熵最大化${sampleNote} | ${detail} | 候选 ${candCount.toLocaleString()} 个`;
+    $suggestCopy.textContent = '📋 点此复制';
+  } else if (s.strategy === '极小极大') {
+    const detail = digitCount <= 4 ? `全量 ${candCount.toLocaleString()} 候选` : `最坏剩 ${s.worstCase} 个`;
+    $suggestMeta.textContent = `策略: 极小极大${sampleNote} | ${detail} | 候选 ${candCount.toLocaleString()} 个`;
+    $suggestCopy.textContent = '📋 点此复制';
+  } else {
+    $suggestMeta.textContent = `候选 ${candCount.toLocaleString()} 个${sampleNote}`;
+    $suggestCopy.textContent = '📋 点此复制';
+  }
+}
+
+// ========== Suggest best guess (refresh) ==========
+async function suggestGuess() {
+  const candidates = await computeCandidates();
+  if (candidates.length <= 2) {
+    showToast('候选不多，直接猜！');
+    return;
+  }
+  autoSuggest(candidates, digitCount > EXACT_THRESHOLD);
+  showToast('已刷新推荐猜测');
+}
+
+// ========== Deep analysis (per-position frequency) ==========
+function renderAnalysis(candidates, isSampled) {
+  $analysisPanel.style.display = 'block';
+  if (candidates.length === 0) {
+    $freqHeatmap.innerHTML = '<div class="empty-state" style="padding:12px;">等待添加猜测数据...</div>';
+    $topGuessesList.innerHTML = '';
+    return;
+  }
+  if (candidates.length === 1) {
+    $freqHeatmap.innerHTML = `<div style="text-align:center;padding:12px;color:#4ade80;">🎉 唯一候选: <span style="font-family:monospace;font-size:1.2rem;letter-spacing:4px;">${candidates[0]}</span></div>`;
+    $topGuessesList.innerHTML = '';
+    return;
+  }
+
+  // ---- Per-position frequency ----
+  const N = digitCount;
+  // freq[pos][digit] = count
+  const freq = Array.from({ length: N }, () => new Int32Array(10));
+  const sampleSize = Math.min(candidates.length, 5000);
+  const step = Math.max(1, Math.floor(candidates.length / sampleSize));
+
+  for (let i = 0; i < candidates.length; i += step) {
+    const s = candidates[i];
+    for (let p = 0; p < N; p++) {
+      freq[p][s.charCodeAt(p) - 48]++;
+    }
+  }
+
+  // Normalize to 0-1
+  const maxPerPos = freq.map(f => Math.max(...f));
+
+  // Render heatmap: header row + one row per position
+  let html = '<div class="freq-grid">';
+  // Header
+  html += '<div></div>';
+  for (let d = 0; d <= 9; d++) html += `<div class="col-header">${d}</div>`;
+  // Rows
+  for (let p = 0; p < N; p++) {
+    html += `<div class="pos-label">位${p}</div>`;
+    for (let d = 0; d <= 9; d++) {
+      const count = freq[p][d];
+      const ratio = maxPerPos[p] > 0 ? count / maxPerPos[p] : 0;
+      // Green gradient: high ratio = bright green
+      const alpha = ratio;
+      const bg = alpha > 0.6
+        ? `rgba(74, 222, 128, ${alpha.toFixed(2)})`
+        : alpha > 0.2
+          ? `rgba(74, 222, 128, ${(alpha * 0.7).toFixed(2)})`
+          : 'transparent';
+      const color = alpha > 0.5 ? '#0f172a' : '#64748b';
+      html += `<div class="freq-cell" style="background:${bg};color:${color};" title="位${p}=${d}: ${count}次 (${(ratio*100).toFixed(0)}%)">${count}</div>`;
+    }
+  }
+  html += '</div>';
+  $freqHeatmap.innerHTML = html + (isSampled
+    ? '<div style="font-size:0.6rem;color:#475569;text-align:right;">基于 ' + Math.min(candidates.length, sampleSize).toLocaleString() + ' 个样本采样</div>'
+    : '');
+
+  // ---- Top scored guesses ----
+  // When candidates are few (≤10), just show them all — scoring is meaningless
+  const labelEl = $topGuessesList.previousElementSibling;
+  if (candidates.length <= 10) {
+    labelEl.textContent = '🎯 全部候选（仅剩 ' + candidates.length + ' 个）：';
+    $topGuessesList.innerHTML = candidates.map(c => `
+      <span class="top-guess-chip" data-guess="${c}">${c}</span>
+    `).join('');
+  } else {
+    labelEl.textContent = '🎯 得分最高的猜测：';
+    const scored = [];
+    const sampleForScoring = Math.min(candidates.length, 300);
+    const step2 = Math.max(1, Math.floor(candidates.length / sampleForScoring));
+    for (let i = 0; i < candidates.length; i += step2) {
+      const s = candidates[i];
+      let score = 0;
+      for (let p = 0; p < N; p++) {
+        const d = s.charCodeAt(p) - 48;
+        score += maxPerPos[p] > 0 ? freq[p][d] / maxPerPos[p] : 0;
+      }
+      scored.push({ guess: s, score: score / N });
+    }
+    scored.sort((a, b) => b.score - a.score);
+
+    $topGuestsList.innerHTML = scored.slice(0, 5).map((item, idx) => `
+      <span class="top-guess-chip" data-guess="${item.guess}">
+        ${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '  '} ${item.guess}
+        <span class="score">匹配度 ${(item.score*100).toFixed(0)}%</span>
+      </span>
+    `).join('');
+  }
+
+  // Click to fill guess input
+  $topGuessesList.querySelectorAll('.top-guess-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      $guessInput.value = chip.dataset.guess;
+      $guessInput.focus();
+      showToast('已填入: ' + chip.dataset.guess);
+    });
+  });
+}
+
+// ========== Copy to clipboard ==========
+$suggestCopy.addEventListener('click', () => {
+  if (!currentSuggestion) return;
+  const text = currentSuggestion.guess;
+  copyText(text);
+  $guessInput.value = text;
+  $guessInput.focus();
+});
+
+// Click the number itself to copy + pre-fill
+$suggestNumber.addEventListener('click', () => {
+  if (!currentSuggestion) return;
+  const text = currentSuggestion.guess;
+  copyText(text);
+  $guessInput.value = text;
+  $guessInput.focus();
+});
+
+function copyText(text) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('已复制: ' + text);
+    }).catch(() => {
+      showToast(text);
+    });
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('已复制: ' + text);
+  }
+}
+
+// ========== Answer checker ==========
+function checkMatch() {
+  const secret = $mySecret.value.trim();
+  const guess  = $opponentGuess.value.trim();
+
+  if (!secret || !guess || secret.length !== digitCount || guess.length !== digitCount) {
+    $checkerOutput.textContent = '-';
+    $checkerOutput.style.color = '#4ade80';
+    return;
+  }
+  if (!/^\d+$/.test(secret) || !/^\d+$/.test(guess)) {
+    $checkerOutput.textContent = '-';
+    return;
+  }
+
+  const a = countExact(parseDigits(secret), parseDigits(guess));
+  $checkerOutput.textContent = a;
+
+  // Color code: full match = gold, partial = green, zero = dim
+  if (a === digitCount) $checkerOutput.style.color = '#fbbf24';
+  else if (a > 0) $checkerOutput.style.color = '#4ade80';
+  else $checkerOutput.style.color = '#64748b';
+}
+
+// Real-time check as opponent guess changes
+$opponentGuess.addEventListener('input', () => { checkMatch(); saveState(); });
+$mySecret.addEventListener('input', () => {
+  $opponentGuess.maxLength = digitCount;
+  $mySecret.maxLength = digitCount;
+  checkMatch();
+  saveState();
+});
+
+// Show/hide secret
+$btnShowSecret.addEventListener('click', () => {
+  const isPassword = $mySecret.type === 'password';
+  $mySecret.type = isPassword ? 'text' : 'password';
+  $btnShowSecret.textContent = isPassword ? '🙈 隐藏' : '👁️ 显示';
+});
+
+// Generate cryptographically random secret (hard to guess)
+$btnGenSecret.addEventListener('click', () => {
+  const arr = new Uint8Array(digitCount);
+  crypto.getRandomValues(arr);
+  const secret = Array.from(arr).map(b => String(b % 10)).join('');
+  $mySecret.value = secret;
+  $mySecret.type = 'text';
+  $btnShowSecret.textContent = '🙈 隐藏';
+  checkMatch();
+  saveState();
+  showToast('🎲 已生成: ' + secret);
+  // Auto-hide after 3 seconds
+  setTimeout(() => {
+    $mySecret.type = 'password';
+    $btnShowSecret.textContent = '👁️ 显示';
+  }, 3000);
+});
+
+// Copy opponent's guess to cheat input
+$btnCopyToCheat.addEventListener('click', () => {
+  const g = $opponentGuess.value.trim();
+  if (g.length === digitCount && /^\d+$/.test(g)) {
+    $guessInput.value = g;
+    $guessInput.focus();
+    $feedbackInput.focus();
+    showToast('已填入作弊器: ' + g);
+  } else {
+    showToast('请先输入有效的对方猜测');
+  }
+});
+
+// ========== Init game ==========
+// Restore saved state if available, otherwise fresh start
+(function initAll() {
+  const saved = loadState();
+  if (saved) {
+    // Restore saved game
+    digitCount = saved.digitCount;
+    $digitSelect.value = digitCount;
+    guesses = saved.guesses || [];
+    gameHistory = saved.gameHistory || [];
+    cachedCandidates = null;
+    cachedGuessesLen = -1;
+    cachedDigits = null;
+    if (saved.mySecret) $mySecret.value = saved.mySecret;
+    if (saved.opponentGuess) $opponentGuess.value = saved.opponentGuess;
+  } else {
+    digitCount = parseInt($digitSelect.value) || 5;
+  }
+  gameStarted = true;
+  $gamePanel.style.display = 'block';
+  $checkerPanel.style.display = 'block';
+  $guessInput.maxLength = digitCount;
+  $feedbackInput.max = digitCount;
+  $mySecret.maxLength = digitCount;
+  $opponentGuess.maxLength = digitCount;
+  renderHistory();
+  renderGameHistory();
+  renderAnalysis([], false);
+  checkMatch();
+  $guessInput.focus();
+  if (saved) showToast(`已恢复: ${guesses.length} 条记录, ${digitCount} 位`);
+  setTimeout(() => { renderResults(); }, 200);
+})();
+
+$btnAdd.addEventListener('click', () => {
+  const guessVal = $guessInput.value.trim();
+  const feedbackVal = parseInt($feedbackInput.value);
+
+  // Validate
+  if (guessVal.length !== digitCount || !/^\d+$/.test(guessVal)) {
+    $errorMsg.textContent = `请输入 ${digitCount} 位纯数字`;
+    return;
+  }
+  if (isNaN(feedbackVal) || feedbackVal < 0 || feedbackVal > digitCount) {
+    $errorMsg.textContent = `反馈值需要在 0-${digitCount} 之间`;
+    return;
+  }
+
+  // Check for duplicate guess
+  if (guesses.some(g => g.value === guessVal)) {
+    $errorMsg.textContent = '这个猜测已经存在';
+    return;
+  }
+
+  guesses.push({ value: guessVal, feedback: feedbackVal });
+
+  // Win detection: A = digitCount means we found the opponent's number
+  if (feedbackVal === digitCount) {
+    const now = new Date();
+    const dateStr = `${now.getMonth()+1}/${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+    gameHistory.push({ secret: guessVal, rounds: guesses.length, date: dateStr });
+    saveState();
+    renderGameHistory();
+    showToast(`🎉 找到了！${guessVal} — 用了 ${guesses.length} 轮`);
+  }
+
+  $errorMsg.textContent = '';
+  $feedbackInput.value = '';
+  $guessInput.focus();
+
+  saveState();
+  renderHistory();
+  renderResults();
+
+  // Pre-fill suggestion for next round
+  if (currentSuggestion) {
+    $guessInput.value = currentSuggestion.guess;
+    $guessInput.select();
+  }
+
+  // Scroll to suggestion card
+  $suggestCard.scrollIntoView({ behavior: 'smooth' });
+});
+
+$btnClear.addEventListener('click', () => {
+  if (guesses.length === 0) return;
+  if (confirm('确定要清空所有猜测记录吗？')) {
+    guesses = [];
+    cachedCandidates = null;
+    cachedGuessesLen = -1;
+    positionFreq = null;
+    $guessInput.value = '';
+    $feedbackInput.value = '';
+    saveState();
+    renderHistory();
+    renderResults();
+  }
+});
+
+// Change digit count from dropdown
+$digitSelect.addEventListener('change', () => {
+  if (guesses.length > 0 && !confirm('切换位数会清空当前猜测数据，确定吗？')) {
+    $digitSelect.value = digitCount; // revert
+    return;
+  }
+  const n = parseInt($digitSelect.value);
+  digitCount = n;
+  guesses = [];
+  cachedCandidates = null;
+  cachedGuessesLen = -1;
+  cachedDigits = null;
+  positionFreq = null;
+  currentSuggestion = null;
+  $guessInput.maxLength = n;
+  $feedbackInput.max = n;
+  $mySecret.maxLength = n;
+  $opponentGuess.maxLength = n;
+  $guessInput.value = '';
+  $feedbackInput.value = '';
+  $errorMsg.textContent = '';
+  saveState();
+  renderHistory();
+  renderGameHistory();
+  renderResults();
+  showToast(`已切换至 ${n} 位数`);
+});
+
+$btnClearHist.addEventListener('click', () => {
+  if (gameHistory.length === 0) return;
+  if (confirm('确定要清空所有历史战绩吗？')) {
+    gameHistory = [];
+    saveState();
+    renderGameHistory();
+  }
+});
+
+$btnSuggest.addEventListener('click', suggestGuess);
+
+// Keyboard shortcut: Enter to add
+$guessInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    $feedbackInput.focus();
+  }
+});
+$feedbackInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    $btnAdd.click();
+  }
+});
+
+// Show analysis placeholder on fresh load
+renderAnalysis([], false);
+
+
+// Cancel computation
+$btnCancel.addEventListener('click', () => {
+  cancelComputation();
+  $btnCancel.style.display = 'none';
+  $suggestCopy.style.display = 'inline-block';
+  $suggestNumber.textContent = '已停止';
+  $suggestMeta.textContent = '计算已取消 — 点击🔄换一个重新计算';
+  showToast('计算已停止');
+});
+
+</script>
+</body>
+</html>
